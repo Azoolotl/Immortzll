@@ -68,6 +68,43 @@ jobs:
           java -version
           ./gradlew --version
 
+
+      - name: Patch Minecraft API compatibility
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("src/main/java")
+          files = {
+              "com/theimmortal/combat/Combat.java": [
+                  "target.velocityModified = true;",
+                  "entity.velocityModified = true;",
+              ],
+              "com/theimmortal/entity/BossBrain.java": [
+                  "boss.velocityModified = true;",
+              ],
+              "com/theimmortal/effect/ImmobilizeEffect.java": [
+                  "entity.velocityModified = true;",
+              ],
+              "com/theimmortal/ability/Decoys.java": [
+                  "m.setMannequinProfile(ProfileComponent.ofStatic(p.getGameProfile()));",
+                  "m.setHideDescription(true);",
+                  "m.setImmovable(true);",
+              ],
+          }
+
+          for relative, obsolete in files.items():
+              path = root / relative
+              source = path.read_text()
+              for line in obsolete:
+                  source = source.replace(line + "\\n", "")
+              path.write_text(source)
+              print(f"Applied compatibility edits: {path}")
+          PY
+
       - name: Build JAR
         working-directory: ${{ steps.project.outputs.project_dir }}
         run: ./gradlew --no-daemon clean build --stacktrace
