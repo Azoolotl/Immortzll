@@ -3,8 +3,6 @@ name: Build JAR
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,55 +10,66 @@ permissions:
 
 jobs:
   build:
-    name: Build Java project
+    name: Extract and build Java project
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
+      - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Detect Gradle project
-        id: detect
+      - name: Extract uploaded source archives
         shell: bash
         run: |
-          has_build_file=false
-          for file in build.gradle build.gradle.kts settings.gradle settings.gradle.kts; do
-            if [[ -f "$file" ]]; then
-              has_build_file=true
-              break
-            fi
-          done
-
-          if [[ "$has_build_file" == "false" ]]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No Gradle project is uploaded yet. Add the complete source project to enable JAR builds."
-            exit 0
+          shopt -s nullglob
+          archives=( *.zip )
+          if (( ${#archives[@]} > 0 )); then
+            mkdir -p .build-source
+            for archive in "${archives[@]}"; do
+              echo "Extracting ${archive}"
+              unzip -oq "$archive" -d .build-source
+            done
+          else
+            echo "No ZIP archive found; checking whether the project is already extracted."
           fi
 
-          if [[ ! -f "./gradlew" ]]; then
-            echo "::error::Gradle build files were found, but gradlew is missing. Upload the Gradle wrapper too."
+      - name: Locate Gradle project
+        id: project
+        shell: bash
+        run: |
+          wrapper="$(find . -type d -name .git -prune -o -type f -name gradlew -print | head -n 1)"
+          if [[ -z "$wrapper" ]]; then
+            echo "Repository contents:"
+            find . -type f -not -path './.git/*' | head -n 160
+            echo "::error::No Gradle wrapper (gradlew) was found. Upload the complete Gradle project, including its wrapper."
             exit 1
           fi
 
-          echo "ready=true" >> "$GITHUB_OUTPUT"
+          project_dir="$(cd "$(dirname "$wrapper")" && pwd)"
+          if [[ ! -f "$project_dir/build.gradle" && ! -f "$project_dir/build.gradle.kts" && ! -f "$project_dir/settings.gradle" && ! -f "$project_dir/settings.gradle.kts" ]]; then
+            echo "::error::Found gradlew at $project_dir, but no Gradle build/settings file is beside it."
+            exit 1
+          fi
+
+          echo "Gradle project root: $project_dir"
+          echo "project_dir=$project_dir" >> "$GITHUB_OUTPUT"
 
       - name: Set up Java 21
-        if: steps.detect.outputs.ready == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
           cache: gradle
-
-      - name: Make Gradle wrapper executable
-        if: steps.detect.outputs.ready == 'true'
-        run: chmod +x ./gradlew
+          cache-dependency-path: "**/gradle/wrapper/gradle-wrapper.properties"
 
       - name: Build JAR
-        if: steps.detect.outputs.ready == 'true'
-        run: ./gradlew --no-daemon clean build
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.project_dir }}
+        run: |
+          cd "$PROJECT_DIR"
+          chmod +x ./gradlew
+          ./gradlew --no-daemon clean build
 
       - name: Upload JAR files
-        if: steps.detect.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Immortzll-jars
