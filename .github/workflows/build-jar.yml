@@ -81,19 +81,19 @@ jobs:
           src = Path("src/main/java/com/theimmortal")
           patches = {
               src / "combat/Combat.java": [
-                  (r"^[ \\t]*target\\.velocityModified[ \\t]*=[ \\t]*true;[ \\t]*\\r?\\n", 1),
-                  (r"^[ \\t]*entity\\.velocityModified[ \\t]*=[ \\t]*true;[ \\t]*\\r?\\n", 1),
+                  (r"^[ \t]*target\.velocityModified[ \t]*=[ \t]*true;[ \t]*\r?\n", 1),
+                  (r"^[ \t]*entity\.velocityModified[ \t]*=[ \t]*true;[ \t]*\r?\n", 1),
               ],
               src / "entity/BossBrain.java": [
-                  (r"^[ \\t]*boss\\.velocityModified[ \\t]*=[ \\t]*true;[ \\t]*\\r?\\n", 1),
+                  (r"^[ \t]*boss\.velocityModified[ \t]*=[ \t]*true;[ \t]*\r?\n", 1),
               ],
               src / "effect/ImmobilizeEffect.java": [
-                  (r"^[ \\t]*entity\\.velocityModified[ \\t]*=[ \\t]*true;[ \\t]*\\r?\\n", 1),
+                  (r"^[ \t]*entity\.velocityModified[ \t]*=[ \t]*true;[ \t]*\r?\n", 1),
               ],
               src / "ability/Decoys.java": [
-                  (r"^[ \\t]*m\\.setMannequinProfile\\(ProfileComponent\\.ofStatic\\(p\\.getGameProfile\\(\\)\\)\\);[ \\t]*\\r?\\n", 1),
-                  (r"^[ \\t]*m\\.setHideDescription\\(true\\);[ \\t]*\\r?\\n", 1),
-                  (r"^[ \\t]*m\\.setImmovable\\(true\\);[ \\t]*\\r?\\n", 1),
+                  (r"^[ \t]*m\.setMannequinProfile\(ProfileComponent\.ofStatic\(p\.getGameProfile\(\)\)\);[ \t]*\r?\n", 1),
+                  (r"^[ \t]*m\.setHideDescription\(true\);[ \t]*\r?\n", 1),
+                  (r"^[ \t]*m\.setImmovable\(true\);[ \t]*\r?\n", 1),
               ],
           }
 
