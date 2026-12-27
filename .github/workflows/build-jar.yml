@@ -76,33 +76,41 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
-          root = Path("src/main/java")
-          files = {
-              "com/theimmortal/combat/Combat.java": [
-                  "target.velocityModified = true;",
-                  "entity.velocityModified = true;",
+          src = Path("src/main/java/com/theimmortal")
+          patches = {
+              src / "combat/Combat.java": [
+                  (r"^[ \\t]*target\\.velocityModified[ \\t]*=[ \\t]*true;[ \\t]*\\r?\\n", 1),
+                  (r"^[ \\t]*entity\\.velocityModified[ \\t]*=[ \\t]*true;[ \\t]*\\r?\\n", 1),
               ],
-              "com/theimmortal/entity/BossBrain.java": [
-                  "boss.velocityModified = true;",
+              src / "entity/BossBrain.java": [
+                  (r"^[ \\t]*boss\\.velocityModified[ \\t]*=[ \\t]*true;[ \\t]*\\r?\\n", 1),
               ],
-              "com/theimmortal/effect/ImmobilizeEffect.java": [
-                  "entity.velocityModified = true;",
+              src / "effect/ImmobilizeEffect.java": [
+                  (r"^[ \\t]*entity\\.velocityModified[ \\t]*=[ \\t]*true;[ \\t]*\\r?\\n", 1),
               ],
-              "com/theimmortal/ability/Decoys.java": [
-                  "m.setMannequinProfile(ProfileComponent.ofStatic(p.getGameProfile()));",
-                  "m.setHideDescription(true);",
-                  "m.setImmovable(true);",
+              src / "ability/Decoys.java": [
+                  (r"^[ \\t]*m\\.setMannequinProfile\\(ProfileComponent\\.ofStatic\\(p\\.getGameProfile\\(\\)\\)\\);[ \\t]*\\r?\\n", 1),
+                  (r"^[ \\t]*m\\.setHideDescription\\(true\\);[ \\t]*\\r?\\n", 1),
+                  (r"^[ \\t]*m\\.setImmovable\\(true\\);[ \\t]*\\r?\\n", 1),
               ],
           }
 
-          for relative, obsolete in files.items():
-              path = root / relative
+          for path, rules in patches.items():
+              if not path.is_file():
+                  raise SystemExit(f"Expected Java source file not found: {path}")
               source = path.read_text()
-              for line in obsolete:
-                  source = source.replace(line + "\\n", "")
+              for pattern, expected in rules:
+                  source, count = re.subn(pattern, "", source, flags=re.MULTILINE)
+                  if count != expected:
+                      raise SystemExit(
+                          f"Patch check failed for {path}: expected {expected} replacement(s), got {count}"
+                      )
               path.write_text(source)
-              print(f"Applied compatibility edits: {path}")
+              print(f"Patched and verified: {path}")
+
+          print("All 7 outdated Minecraft API statements were removed.")
           PY
 
       - name: Build JAR
