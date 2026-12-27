@@ -18,32 +18,49 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Detect Gradle project
+        id: detect
+        shell: bash
+        run: |
+          has_build_file=false
+          for file in build.gradle build.gradle.kts settings.gradle settings.gradle.kts; do
+            if [[ -f "$file" ]]; then
+              has_build_file=true
+              break
+            fi
+          done
+
+          if [[ "$has_build_file" == "false" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Gradle project is uploaded yet. Add the complete source project to enable JAR builds."
+            exit 0
+          fi
+
+          if [[ ! -f "./gradlew" ]]; then
+            echo "::error::Gradle build files were found, but gradlew is missing. Upload the Gradle wrapper too."
+            exit 1
+          fi
+
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
       - name: Set up Java 21
+        if: steps.detect.outputs.ready == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
           cache: gradle
 
-      - name: Validate Gradle project
-        shell: bash
-        run: |
-          if [[ ! -f "./gradlew" ]]; then
-            echo "::error::Gradle wrapper not found. Upload the complete Gradle project, including gradlew and gradle/wrapper/."
-            exit 1
-          fi
-
-          if [[ ! -f "build.gradle" && ! -f "build.gradle.kts" && ! -f "settings.gradle" && ! -f "settings.gradle.kts" ]]; then
-            echo "::error::No Gradle build script found in the repository root."
-            exit 1
-          fi
-
-          chmod +x ./gradlew
+      - name: Make Gradle wrapper executable
+        if: steps.detect.outputs.ready == 'true'
+        run: chmod +x ./gradlew
 
       - name: Build JAR
+        if: steps.detect.outputs.ready == 'true'
         run: ./gradlew --no-daemon clean build
 
       - name: Upload JAR files
+        if: steps.detect.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Immortzll-jars
